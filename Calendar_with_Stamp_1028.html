@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>10/28 スケジュール帳</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --font-family: 'M PLUS Rounded 1c', sans-serif;
+            --bg-main: #FFFBF5; --bg-container: #FFFFFF; --bg-sidebar: #FFF6F0;
+            --color-text: #7D6E63; --border-color: #F3EAE4; --today-bg: #FFF2D9;
+            --color-primary: #EAB2A0; --color-primary-dark: #D49481; --color-shadow: rgba(234, 178, 160, 0.4);
+            --other-month-color: #d1c8c2; --other-month-bg: #fdfaf7;
+            --sidebar-width: 250px; 
+            --color-danger: #dc3545;
+            --color-success: #28a745;
+        }
+        [data-theme-active="blue"] { --bg-main: #F7FAFD; --color-primary: #A0C4E8; --color-primary-dark: #81A8D0; --color-shadow: rgba(160, 196, 232, 0.4); --bg-sidebar: #F0F6FC; --border-color: #E6EEF6; --today-bg: #E3F2FD; --other-month-color: #C5D9EB; --other-month-bg: #F8FAFC; }
+        [data-theme-active="green"] { --bg-main: #F7FDFC; --color-primary: #A7D7C5; --color-primary-dark: #89B9A8; --color-shadow: rgba(167, 215, 197, 0.4); --bg-sidebar: #F0FAF6; --border-color: #E6F2ED; --today-bg: #E3F6EC; --other-month-color: #C8E3DA; --other-month-bg: #F8FCFA; }
+        [data-theme-active="yellow"] { --bg-main: #FFFDF5; --color-primary: #F7DB7A; --color-primary-dark: #D4BB6A; --color-shadow: rgba(247, 219, 122, 0.4); --bg-sidebar: #FFFBEF; --border-color: #F8F2E2; --today-bg: #FFF9E6; --other-month-color: #E3D9B8; --other-month-bg: #FFFDFA; }
+        [data-theme-active="purple"] { --bg-main: #FBF9FD; --color-primary: #D4B2E8; --color-primary-dark: #B694CC; --color-shadow: rgba(212, 178, 232, 0.4); --bg-sidebar: #FAF5FC; --border-color: #F1E9F6; --today-bg: #F5EAFB; --other-month-color: #E1D0EB; --other-month-bg: #FBF9FC; }
+        [data-theme-active="mono"] { --bg-main: #F8F9FA; --color-primary: #B0B0B0; --color-primary-dark: #8D8D8D; --color-shadow: rgba(176, 176, 176, 0.4); --color-text: #555555; --bg-sidebar: #F5F5F5; --border-color: #EAEAEA; --today-bg: #EFEFEF; --other-month-color: #DCDCDC; --other-month-bg: #F9F9F9; }
+        body { font-family: var(--font-family); background-color: var(--bg-main); color: var(--color-text); margin: 0; transition: background-color 0.3s, color 0.3s; }
+        #page-container { display: flex; align-items: center; justify-content: center; height: 100vh; }
+        #app-wrapper { display: grid; grid-template-columns: var(--sidebar-width) 1fr var(--sidebar-width); height: 95vh; max-height: 850px; width: 95%; max-width: 1400px; gap: 20px; background-color: var(--bg-container); padding: 20px; border-radius: 16px; box-shadow: 0 8px 32px rgba(125, 110, 99, 0.1); box-sizing: border-box; transition: background-color 0.3s, grid-template-columns 0.3s ease-in-out; }
+        #app-wrapper.left-collapsed { grid-template-columns: 0 1fr var(--sidebar-width); }
+        #app-wrapper.right-collapsed { grid-template-columns: var(--sidebar-width) 1fr 0; }
+        #app-wrapper.left-collapsed.right-collapsed { grid-template-columns: 0 1fr 0; }
+
+        .sidebar { background-color: var(--bg-sidebar); padding: 20px; border-radius: 12px; display: flex; flex-direction: column; flex-shrink: 0; transition: background-color 0.3s, padding 0.3s ease, width 0.3s ease; overflow: hidden; width: var(--sidebar-width); box-sizing: border-box; }
+        .sidebar.collapsed { width: 0; padding: 0; }
+        .sidebar h2 { margin-top: 0; text-align: center; font-size: 1.3em; border-bottom: 1px solid var(--border-color); padding-bottom: 15px; margin-bottom: 15px; transition: border-color 0.3s, color 0.3s; white-space: nowrap; }
+        
+        #stamps-container { display: flex; flex-direction: column; min-height: 0; } 
+        #stamps-list { overflow-y: auto; } 
+        .stamp-item { display: flex; align-items: center; padding: 10px; margin-bottom: 10px; border-radius: 8px; cursor: grab; transition: background-color 0.2s, box-shadow 0.2s, border-color 0.3s; border: 1px solid var(--border-color); background-color: #fff; }
+        .stamp-item:hover { background-color: #fff; box-shadow: 0 4px 12px rgba(125, 110, 99, 0.08); }
+        .stamp-content { flex-grow: 1; display: flex; align-items: center; }
+        .stamp-emoji { font-size: 1.4em; margin-right: 12px; }
+        .stamp-title { font-weight: 700; font-size: 1em; white-space: nowrap; }
+        .stamp-actions { display: flex; gap: 4px; }
+        .stamp-action-btn { background: none; border: none; cursor: pointer; font-size: 1.1em; opacity: 0.4; transition: opacity 0.2s; }
+        .stamp-action-btn:hover { opacity: 1; }
+        
+        #theme-selector { margin-top: 15px; padding-top: 15px; border-top: 1px solid var(--border-color); transition: border-color 0.3s; }
+        #theme-selector h3 { font-size: 0.9em; margin: 0 0 10px; text-align: center; font-weight: 400; white-space: nowrap; }
+        #theme-buttons { display: flex; justify-content: space-around; }
+        .theme-btn { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,0.1); transition: transform 0.2s, box-shadow 0.2s, border-color 0.3s; }
+        .theme-btn:hover { transform: scale(1.1); }
+        .theme-btn.active { border-color: var(--color-primary); box-shadow: 0 0 0 2px var(--color-primary); }
+        
+        #calendar-container { display: flex; flex-direction: column; flex-grow: 1; overflow: hidden; min-width: 0; box-sizing: border-box; }
+        #calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-shrink: 0; }
+        #current-month-year { font-size: 1.6em; font-weight: 700; }
+        .nav-button, #add-new-stamp-btn, #add-new-todo-btn, #show-achievements-btn { background-color: var(--color-primary); color: white; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 0.9em; font-weight: 700; transition: background-color 0.3s, box-shadow 0.3s; box-shadow: 0 2px 8px var(--color-shadow); white-space: nowrap; }
+        .nav-button:hover, #add-new-stamp-btn:hover, #add-new-todo-btn:hover, #show-achievements-btn:hover { background-color: var(--color-primary-dark); }
+        #add-new-stamp-btn { margin-top: 15px; width: 100%; white-space: nowrap; }
+        #add-new-todo-btn { margin-top: 10px; width: 100%; }
+        #show-achievements-btn { margin-top: 15px; width: 100%; } 
+        #calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: auto repeat(6, 1fr); gap: 5px; flex-grow: 1; overflow: hidden; }
+        .weekday-header { font-weight: 700; font-size: 0.9em; color: var(--color-primary); text-align: center; align-self: center; transition: color 0.3s; }
+        .day-cell { border: 1px solid var(--border-color); border-radius: 8px; padding: 6px; font-size: 0.9em; font-weight: 700; cursor: pointer; transition: background-color 0.2s, border-color 0.3s, color 0.3s; overflow: hidden; position: relative; display: flex; flex-direction: column; min-height: 0; }
+        .day-cell:hover { background-color: #fefcfa; }
+        .day-cell.selected { border: 2px solid var(--color-primary); background-color: #fff; }
+        .day-cell.other-month { background-color: var(--other-month-bg); color: var(--other-month-color); font-weight: 400; cursor: default; }
+        .day-cell.today { background-color: var(--today-bg); }
+        .day-cell.drag-over { border-style: dashed; border-color: var(--color-primary); background-color: #fdfaf7; }
+        
+        /* ▼ 修正：マーカー用のCSSを削除し、flexを解除 ▼ */
+        .day-number { 
+            padding-bottom: 3px; 
+            flex-shrink: 0; 
+            /* display: flex; ← 削除 */
+            /* gap: 4px; ← 削除 */
+        }
+        /* ▲ 修正 ▲ */
+
+        .events-area { font-size: 1em; font-weight: 400; overflow-y: auto; flex-grow: 1; min-height: 0; position: relative; z-index: 2; }
+        .event-display-item { font-size: 1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transform-origin: left center; }
+        
+        .sidebar-toggle-btn { position: absolute; top: 50%; transform: translateY(-50%); width: 25px; height: 50px; background-color: #fff; border: 1px solid var(--border-color); cursor: pointer; z-index: 100; display: flex; align-items: center; justify-content: center; font-size: 1.2em; color: var(--color-text); box-shadow: 0 4px 12px rgba(0,0,0,0.08); transition: all 0.3s; }
+        #toggle-left-btn { left: 0; border-radius: 0 8px 8px 0; border-left: none; }
+        #toggle-right-btn { right: 0; border-radius: 8px 0 0 8px; border-right: none; }
+
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); justify-content: center; align-items: center; }
+        .modal-content { background-color: white; border-radius: 12px; padding: 30px; max-width: 400px; width: 90%; position: relative; }
+        .modal-content h3 { font-size: 1.4em; margin-top: 0; }
+        .modal-content label { font-size: 1em; font-weight: 700; display: block; margin-top: 15px; margin-bottom: 5px; }
+        .modal-content input[type="text"], .modal-content input[type="time"], .modal-content input[type="date"] { border: 1px solid var(--border-color); transition: border-color 0.2s, box-shadow 0.2s; width: 100%; padding: 8px; border-radius: 4px; box-sizing: border-box; }
+        .modal-content input:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--color-shadow); outline: none; }
+        .close-btn { color: #c4b9b2; position: absolute; top: 15px; right: 20px; font-size: 28px; cursor: pointer; }
+        .modal-buttons { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
+        #save-stamp-btn, #save-time-btn, #save-todo-edit-btn { background-color: var(--color-success); box-shadow: 0 2px 8px rgba(40, 167, 69, 0.3); }
+        #save-stamp-btn:hover, #save-time-btn:hover, #save-todo-edit-btn:hover { background-color: #218838; }
+        .delete-btn { background-color: var(--color-danger); box-shadow: 0 2px 8px rgba(220, 53, 69, 0.3); }
+        .delete-btn:hover { background-color: #c82333; }
+        #day-details-list li { border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; padding: 10px 5px; }
+        #day-details-list { list-style: none; padding: 0; }
+        .day-details-time { font-weight: 700; margin-right: 10px; }
+        #quick-time-buttons { gap: 8px; margin: 10px 0; flex-wrap: wrap; display: flex; }
+        .quick-time-btn { background-color: #fff; border: 1px solid var(--border-color); color: var(--color-text); padding: 8px 12px; box-shadow: none; font-weight: 400; }
+        .quick-time-btn:hover { background-color: #f8f9fa; }
+        #repeat-container { margin-top: 20px; display: flex; align-items: center; gap: 8px; }
+        #repeat-weekly-checkbox { width: auto; }
+        
+        #todo-container { flex-grow: 1; display: flex; flex-direction: column; min-height: 0; width: 100%; box-sizing: border-box; }
+        #todo-container h2 { font-size: 1.3em; margin-bottom: 15px; }
+        #todo-list { list-style: none; padding: 0; margin: 0; overflow-y: auto; flex-grow: 1; }
+        #todo-list li { padding: 8px 0; border-bottom: 1px dotted var(--border-color); } 
+        .todo-main-line { display: flex; align-items: center; gap: 8px; } 
+        .todo-meta-line { display: flex; justify-content: space-between; align-items: center; font-size: 0.8em; padding-left: 28px; margin-top: 4px; color: #999; } 
+        #todo-list li.completed .todo-text { text-decoration: line-through; color: #aaa; }
+        .todo-checkbox { width: auto; flex-shrink: 0; pointer-events: all; }
+        .todo-text { flex-grow: 1; cursor: pointer; } 
+        .todo-due-date.overdue { color: var(--color-danger); font-weight: bold; }
+        .todo-actions { display: flex; gap: 8px; pointer-events: all; } 
+        .edit-todo-btn, .delete-todo-btn { background: none; border: none; cursor: pointer; font-size: 1.1em; opacity: 0.5; padding: 0; }
+        .edit-todo-btn:hover, .delete-todo-btn:hover { opacity: 1; }
+        .delete-todo-btn { color: var(--color-danger); }
+
+        /* ▼ 修正：マーカー用CSSを削除 ▼ */
+        /* .todo-toggle-container {...} ← 削除 (HTMLにインラインスタイル指定のため) */
+        /* .todo-deadline-marker {...} ← 削除 */
+        
+        /* ▼ ステップ4：新しいToDoアイテム用CSSを追加 ▼ */
+        .todo-deadline-item {
+            font-size: 1em; /* event-display-item とサイズを合わせる */
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            padding: 1px 3px;
+            border-radius: 4px;
+            background-color: var(--today-bg); /* 目立つ背景色 */
+            color: var(--color-danger); /* 目立つ文字色（赤） */
+            font-weight: 700;
+            margin-bottom: 2px;
+        }
+        /* ▲ ステップ4 ▲ */
+
+        #achievement-toast { position: fixed; bottom: 20px; right: 20px; background-color: #fff; color: var(--color-text); padding: 15px 25px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.15); border: 1px solid var(--border-color); border-left: 5px solid var(--color-success); opacity: 0; visibility: hidden; transform: translateY(20px); transition: all 0.4s ease-in-out; z-index: 2000; }
+        #achievement-toast.show { opacity: 1; visibility: visible; transform: translateY(0); }
+        #achievement-toast h4 { margin: 0 0 5px; font-size: 1.1em; }
+        #achievement-toast p { margin: 0; font-size: 0.9em; }
+
+        #achievement-list { list-style: none; padding: 0; } 
+        #achievement-list li { padding: 10px 5px; border-bottom: 1px dotted var(--border-color); position: relative; display: flex; align-items: center; } 
+        #achievement-list li:hover { background-color: transparent; } 
+        #achievement-list h5 { margin: 0 0 4px; }
+        #achievement-list p { margin: 0; font-size: 0.8em; color: #999; }
+        
+        /* カスタムツールチップ */
+        #achievement-list li::after {
+            content: "解除条件：" attr(data-condition); 
+            position: absolute;
+            bottom: 100%; 
+            left: 50%;
+            transform: translateX(-50%) translateY(-5px); 
+            background-color: rgba(0,0,0,0.7);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 0.8em;
+            white-space: nowrap;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.2s, visibility 0.2s;
+            pointer-events: none; 
+            z-index: 10;
+        }
+        #achievement-list li:hover::after {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        /* 実績一覧モーダルの未達成スタイル */
+        #achievement-list li.locked {
+            opacity: 0.5;
+            color: #888;
+        }
+        #achievement-list li.locked h5 {
+            color: #555;
+        }
+        #achievement-list li.locked::before {
+            content: '🔒';
+            margin-right: 8px;
+            font-size: 1.2em;
+        }
+        #achievement-list li.unlocked::before {
+            content: '🏆';
+            margin-right: 8px;
+            font-size: 1.2em;
+        }
+
+
+        @keyframes pop-text-effect { 0% { transform: scale(1); } 50% { transform: scale(1.15); } 100% { transform: scale(1); } }
+        .event-pop { animation: pop-text-effect 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94); }
+    </style>
+</head>
+<body data-theme-active="pink">
+
+    <main id="page-container">
+        <button id="toggle-left-btn" class="sidebar-toggle-btn">＜</button>
+        <div id="app-wrapper">
+            <div id="left-sidebar" class="sidebar">
+                <div id="stamps-container">
+                    <h2>マイスタンプ</h2>
+                    <div id="stamps-list"></div>
+                    <button id="add-new-stamp-btn">新しいスタンプを作成</button>
+                </div>
+                <div id="theme-selector">
+                    <h3>テーマカラー</h3>
+                    <div id="theme-buttons">
+                        <button class="theme-btn" data-theme="pink" style="background-color: #EAB2A0;"></button>
+                        <button class="theme-btn" data-theme="blue" style="background-color: #A0C4E8;"></button>
+                        <button class="theme-btn" data-theme="green" style="background-color: #A7D7C5;"></button>
+                        <button class="theme-btn" data-theme="yellow" style="background-color: #F7DB7A;"></button>
+                        <button class="theme-btn" data-theme="purple" style="background-color: #D4B2E8;"></button>
+                        <button class="theme-btn" data-theme="mono" style="background-color: #B0B0B0;"></button>
+                    </div>
+                </div>
+                 <button id="show-achievements-btn" class="nav-button">🏆 実績一覧</button>
+            </div>
+
+            <div id="calendar-container">
+                <div id="calendar-header">
+                    <button id="prev-month-btn" class="nav-button">‹ 前月</button>
+                    <h2 id="current-month-year"></h2>
+                    <button id="next-month-btn" class="nav-button">次月 ›</button>
+                </div>
+                <div id="calendar-grid"></div>
+            </div>
+
+            <div id="right-sidebar" class="sidebar">
+                <div id="todo-container">
+                    <h2>ToDoリスト</h2>
+                    <div id="todo-display-toggle" style="margin-bottom: 10px; display: flex; align-items: center; gap: 5px;">
+                        <input type="checkbox" id="show-todo-deadline-toggle" style="width: auto;">
+                        <label for="show-todo-deadline-toggle" style="font-size: 0.9em; font-weight: 700;">カレンダーに期限を表示</label>
+                    </div>
+                    <ul id="todo-list"></ul>
+                    <button id="add-new-todo-btn">新しいタスクを追加</button>
+                </div>
+            </div>
+        </div>
+        <button id="toggle-right-btn" class="sidebar-toggle-btn">＞</button>
+    </main>
+
+    <div id="stamp-modal" class="modal"><div class="modal-content"><span class="close-btn">&times;</span><h3 id="stamp-modal-title"></h3><input type="hidden" id="stamp-id-input"><label for="stamp-emoji-input">スタンプ (絵文字):</label><input type="text" id="stamp-emoji-input" maxlength="2"><label for="stamp-title-input">タイトル:</label><input type="text" id="stamp-title-input"><label for="stamp-default-time-input">デフォルト時間 (任意):</label><input type="time" id="stamp-default-time-input"><div class="modal-buttons" style="flex-direction: row; justify-content: flex-end;"><button id="save-stamp-btn" class="nav-button">保存</button></div></div></div>
+    <div id="day-details-modal" class="modal"><div class="modal-content"><span class="close-btn">&times;</span><h3 id="day-details-title"></h3><ul id="day-details-list"></ul></div></div>
+    <div id="time-input-modal" class="modal"><div class="modal-content"><span class="close-btn">&times;</span><h3>時間を入力</h3><input type="hidden" id="time-modal-stamp-id"><div id="quick-time-buttons"><button class="nav-button quick-time-btn" data-time="09:00">09:00</button><button class="nav-button quick-time-btn" data-time="12:00">12:00</button><button class="nav-button quick-time-btn" data-time="15:00">15:00</button><button class="nav-button quick-time-btn" data-time="18:00">18:00</button></div><label for="event-time-input">時刻を選択:</label><input type="time" id="event-time-input"><div id="repeat-container"><input type="checkbox" id="repeat-weekly-checkbox"><label for="repeat-weekly-checkbox">毎週この曜日に繰り返す</label></div><div class="modal-buttons" style="flex-direction: row; justify-content: flex-end;"><button id="save-time-btn" class="nav-button">決定</button></div></div></div>
+    <div id="delete-repeat-modal" class="modal"><div class="modal-content"><span class="close-btn">&times;</span><h3>繰り返し予定の削除</h3><p>この予定の削除方法を選択してください。</p><div class="modal-buttons"><button id="delete-one-btn" class="nav-button">この予定のみ削除</button><button id="delete-future-btn" class="nav-button">これ以降の予定を削除</button><button id="delete-all-btn" class="nav-button delete-btn">すべての予定を削除</button></div></div></div>
+    <div id="todo-edit-modal" class="modal"><div class="modal-content"><span class="close-btn">&times;</span><h3 id="todo-edit-modal-title">ToDo</h3><input type="hidden" id="edit-todo-id"><label for="edit-todo-text">タスク:</label><input type="text" id="edit-todo-text"><label for="edit-todo-due-date">期限日 (任意):</label><input type="date" id="edit-todo-due-date"><div class="modal-buttons" style="flex-direction: row; justify-content: flex-end;"><button id="save-todo-edit-btn" class="nav-button">保存</button></div></div></div>
+    <div id="achievement-toast"><h4 id="achievement-title"></h4><p id="achievement-message"></p></div>
+    <div id="achievement-modal" class="modal"><div class="modal-content"><span class="close-btn">&times;</span><h3>🏆 達成した実績</h3><ul id="achievement-list"></ul></div></div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // 要素取得
+            const appWrapper = document.getElementById('app-wrapper');
+            const leftSidebar = document.getElementById('left-sidebar');
+            const rightSidebar = document.getElementById('right-sidebar');
+            const toggleLeftBtn = document.getElementById('toggle-left-btn');
+            const toggleRightBtn = document.getElementById('toggle-right-btn');
+            const calendarGrid = document.getElementById('calendar-grid');
+            const currentMonthYear = document.getElementById('current-month-year');
+            const prevMonthBtn = document.getElementById('prev-month-btn');
+            const nextMonthBtn = document.getElementById('next-month-btn');
+            const stampsList = document.getElementById('stamps-list');
+            const addNewStampBtn = document.getElementById('add-new-stamp-btn');
+            const stampModal = document.getElementById('stamp-modal');
+            const dayDetailsModal = document.getElementById('day-details-modal');
+            const timeInputModal = document.getElementById('time-input-modal');
+            const deleteRepeatModal = document.getElementById('delete-repeat-modal');
+            const todoList = document.getElementById('todo-list');
+            const addNewTodoBtn = document.getElementById('add-new-todo-btn');
+            const todoEditModal = document.getElementById('todo-edit-modal'); 
+            const todoEditModalTitle = document.getElementById('todo-edit-modal-title');
+            const editTodoIdInput = document.getElementById('edit-todo-id'); 
+            const editTodoTextInput = document.getElementById('edit-todo-text'); 
+            const editTodoDueDateInput = document.getElementById('edit-todo-due-date'); 
+            const saveTodoEditBtn = document.getElementById('save-todo-edit-btn');
+            const showAchievementsBtn = document.getElementById('show-achievements-btn');
+            const achievementModal = document.getElementById('achievement-modal');
+            const achievementList = document.getElementById('achievement-list');
+            const achievementToast = document.getElementById('achievement-toast');
+            
+            // グローバル変数
+            let currentDate = new Date();
+            let selectedDateStr = null;
+            let stamps = [];
+            let events = {};
+            let todos = [];
+            let isDragging = false;
+            let userAchievements = {}; 
+            let usedThemes = new Set();
+            let dragDropCount = 0;
+            let showTodoDeadlines = true; // ▼ ステップ2：グローバル変数
+
+
+
+
+            // 実績マスタ
+            const ACHIEVEMENTS_MASTER = {
+                'busyDay': { title: '大忙し！', message: '1日に5個も予定をこなしました！', condition: '1日に5個以上の予定を登録する' },
+                'threeDayTask': { title: '脱・三日坊主', message: '3日分のタスクを完了しました！', condition: '異なる3つの日付でタスクを完了する' },
+                'stampCreator': { title: 'スタンプクリエイター', message: 'マイスタンプを5個作成しました！', condition: 'マイスタンプを合計5種類作成する' },
+                'themeCollector': { title: 'おしゃれ番長', message: 'テーマを3種類試してみました！', condition: 'テーマカラーを合計3種類以上使用する' },
+                'dragMaster': { title: 'ドラッグマスター', message: 'ドラッグ＆ドロップを使いこなしてますね！', condition: 'ドラッグ＆ドロップで予定を10回登録する' }
+            };
+
+            // --- ▼ ヘルパー関数 (ToDoソート・削除用) ▼ ---
+            /**
+             * 今日を 'YYYY-MM-DD' 形式で取得
+             */
+            const getTodayStr = () => {
+                return new Date().toLocaleDateString('sv-SE');
+            };
+
+            /**
+             * N日前を 'YYYY-MM-DD' 形式で取得
+             */
+            const getCutoffDateStr = (daysAgo) => {
+                const date = new Date();
+                date.setDate(date.getDate() - daysAgo);
+                return date.toLocaleDateString('sv-SE');
+            };
+            // --- ▲ ヘルパー関数 ▲ ---
+
+
+            // --- ▼ 初期化 (init) 関数 ▼ ---
+            const init = () => {
+                const savedTheme = localStorage.getItem('calendar_theme') || 'pink';
+                setTheme(savedTheme); // loadDataより先に呼ぶ
+                
+                if (localStorage.getItem('leftSidebarCollapsed') === 'true') {
+                    leftSidebar.classList.add('collapsed');
+                    appWrapper.classList.add('left-collapsed');
+                    toggleLeftBtn.textContent = '＞';
+                }
+                if (localStorage.getItem('rightSidebarCollapsed') === 'true') {
+                    rightSidebar.classList.add('collapsed');
+                    appWrapper.classList.add('right-collapsed');
+                    toggleRightBtn.textContent = '＜';
+                }
+                
+                loadData();
+                
+                // ▼ ステップ2：チェックボックスの状態を反映 ▼
+                document.getElementById('show-todo-deadline-toggle').checked = showTodoDeadlines;
+                // ▲ ステップ2 ▲
+                
+                cleanupOldTodos(); // loadData の直後に呼び出し
+                
+                renderCalendar();
+                renderStamps();
+                renderTodos();
+                setupEventListeners();
+            };
+            // --- ▲ 初期化 (init) 関数 ▲ ---
+
+            
+            // --- ▼ テーマ設定 ▼ ---
+            const setTheme = (themeName) => {
+                document.body.dataset.themeActive = themeName;
+                document.querySelectorAll('.theme-btn').forEach(btn => {
+                    btn.classList.toggle('active', btn.dataset.theme === themeName);
+                });
+                usedThemes.add(themeName);
+            };
+
+
+            // --- ▼ データ読み込み (localStorage) ▼ ---
+            const loadData = () => {
+                stamps = JSON.parse(localStorage.getItem('my_stamps')) || [ { id: 'stamp-0', emoji: '🏢', title: '仕事', defaultTime: '09:00' }, { id: 'stamp-1', emoji: '🏠', title: 'プライベート', defaultTime: '' }];
+                events = JSON.parse(localStorage.getItem('my_events')) || {};
+                todos = JSON.parse(localStorage.getItem('my_todos')) || [];
+                userAchievements = JSON.parse(localStorage.getItem('my_achievements')) || {}; 
+                const savedUsedThemes = JSON.parse(localStorage.getItem('my_used_themes')) || ['pink']; 
+                usedThemes = new Set(savedUsedThemes);
+                dragDropCount = parseInt(localStorage.getItem('my_drag_count') || '0', 10);
+
+                // ▼ ステップ2：トグル状態の読み込み (修正) ▼
+                const savedShowTodo = localStorage.getItem('showTodoDeadlines');
+                // "false" の文字列が保存されている場合のみ false、それ以外（null や "true"）は true
+                showTodoDeadlines = savedShowTodo !== 'false';
+                // ▲ ステップ2 ▲
+            };
+
+
+            // --- ▼ データ保存 (localStorage) ▼ ---
+            const saveData = () => {
+                localStorage.setItem('my_stamps', JSON.stringify(stamps));
+                localStorage.setItem('my_events', JSON.stringify(events));
+                localStorage.setItem('my_todos', JSON.stringify(todos));
+                localStorage.setItem('my_achievements', JSON.stringify(userAchievements)); 
+                localStorage.setItem('my_used_themes', JSON.stringify([...usedThemes]));
+                localStorage.setItem('my_drag_count', dragDropCount);
+                // ※showTodoDeadlines はトグル操作時に個別保存される
+            };
+
+            // --- ▼ 【自動削除】古いToDoの掃除 ▼ ---
+            const cleanupOldTodos = () => {
+                const cutoffDateStr = getCutoffDateStr(7); // 7日前の日付を取得
+                const originalCount = todos.length;
+
+                todos = todos.filter(todo => {
+                    // 未完了のタスクは残す
+                    if (!todo.completed) {
+                        return true;
+                    }
+                    // 完了済みだが、完了日が記録されていないもの（古いデータ用）も残す
+                    if (!todo.completionDate) {
+                        return true;
+                    }
+                    // 完了日がカットオフ日付より「前」（古い）場合は削除 (false)
+                    // 完了日がカットオフ日付「以降」（新しい）場合は残す (true)
+                    return todo.completionDate >= cutoffDateStr;
+                });
+
+                // 削除が発生した場合のみ保存
+                if (todos.length !== originalCount) {
+                    saveData();
+                }
+            };
+            // --- ▲ 【自動削除】古いToDoの掃除 ▲ ---
+
+
+            // --- ▼ カレンダー描画 ▼ ---
+            const renderCalendar = () => {
+                // ▼ ステップ3：deadlinesMap を作成 (未完了のタスクのみ対象) ▼
+                const deadlinesMap = new Map();
+                if (showTodoDeadlines) { // トグルがONの時だけMapを構築
+                    const relevantTodos = todos.filter(todo => todo.dueDate && !todo.completed);
+                    for (const todo of relevantTodos) {
+                        if (!deadlinesMap.has(todo.dueDate)) {
+                            deadlinesMap.set(todo.dueDate, []);
+                        }
+                        deadlinesMap.get(todo.dueDate).push(todo);
+                    }
+                }
+                // ▲ ステップ3 ▲
+
+                calendarGrid.innerHTML = '';
+                const year = currentDate.getFullYear();
+                const month = currentDate.getMonth();
+                currentMonthYear.textContent = `${year}年 ${month + 1}月`;
+                
+                const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+                weekdays.forEach(day => {
+                    const el = document.createElement('div');
+                    el.classList.add('weekday-header');
+                    el.textContent = day;
+                    calendarGrid.appendChild(el);
+                });
+                
+                const startDate = new Date(year, month, 1);
+                const endDate = new Date(year, month + 1, 0);
+                const startDayOfWeek = startDate.getDay();
+                
+                const prevMonthEndDate = new Date(year, month, 0);
+                for (let i = startDayOfWeek; i > 0; i--) {
+                    const date = new Date(prevMonthEndDate);
+                    date.setDate(prevMonthEndDate.getDate() - i + 1);
+                    calendarGrid.appendChild(createDayCell(date, true, deadlinesMap)); // ★ deadlinesMap を渡す
+                }
+                
+                for (let i = 1; i <= endDate.getDate(); i++) {
+                    const date = new Date(year, month, i);
+                    calendarGrid.appendChild(createDayCell(date, false, deadlinesMap)); // ★ deadlinesMap を渡す
+                }
+                
+                const totalCells = startDayOfWeek + endDate.getDate();
+                const nextMonthStartDate = new Date(year, month + 1, 1);
+                for (let i = 1; i <= 42 - totalCells; i++) {
+                    const date = new Date(nextMonthStartDate);
+                    date.setDate(nextMonthStartDate.getDate() + i - 1);
+                    calendarGrid.appendChild(createDayCell(date, true, deadlinesMap)); // ★ deadlinesMap を渡す
+                }
+            };
+
+            // --- ▼ 日付セル作成 (ステップ3：ロジック大幅修正) ▼ ---
+            const createDayCell = (date, isOtherMonth = false, deadlinesMap) => { // ★ deadlinesMap を引数に追加
+                const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+                const cell = document.createElement('div');
+                cell.classList.add('day-cell');
+                cell.dataset.dateStr = dateStr;
+                
+                const dayNumber = document.createElement('div');
+                dayNumber.classList.add('day-number');
+                dayNumber.textContent = date.getDate(); 
+                cell.appendChild(dayNumber); // dayNumber をセルに追加
+                
+                const eventsArea = document.createElement('div');
+                eventsArea.classList.add('events-area');
+                cell.appendChild(eventsArea); // eventsArea をセルに追加
+
+                // ▼ ステップ3：描画ロジックの差し替え ▼
+                
+                // (A) スケジュール と (B) ToDo を itemsToRender に収集
+                const itemsToRender = [];
+
+                // (A) スケジュールの追加
+                if (events[dateStr]) {
+                    events[dateStr].forEach(event => {
+                        itemsToRender.push({ type: 'event', time: event.time, data: event });
+                    });
+                }
+
+                // (B) ToDo期限の追加 (トグルがONで、該当日にToDoがある場合)
+                if (showTodoDeadlines && deadlinesMap.has(dateStr)) {
+                    deadlinesMap.get(dateStr).forEach(todo => {
+                        itemsToRender.push({ type: 'todo', time: '00:00', data: todo }); // 終日扱いで time 00:00
+                    });
+                }
+
+                // (C) ソート (ToDo(00:00)が先頭、以降は時間順)
+                itemsToRender.sort((a, b) => a.time.localeCompare(b.time));
+
+                // (D) 描画
+                for (const item of itemsToRender) {
+                    if (item.type === 'event') {
+                        const event = item.data;
+                        const stamp = stamps.find(s => s.id === event.stampId);
+                        if (stamp) {
+                            const eventEl = document.createElement('div');
+                            eventEl.className = 'event-display-item'; // 既存のクラス
+                            eventEl.dataset.eventId = event.id;
+                            eventEl.textContent = `${event.time} ${stamp.emoji}`;
+                            eventsArea.appendChild(eventEl);
+                        }
+                    } else if (item.type === 'todo') {
+                        const todo = item.data;
+                        const todoEl = document.createElement('div');
+                        todoEl.className = 'todo-deadline-item'; // 👈 新しいCSSクラス
+                        todoEl.textContent = `🚩 ${todo.text}`; // 👈 アイコン＋タスク名 (todo.title ではなく todo.text を参照)
+                        eventsArea.appendChild(todoEl);
+                    }
+                }
+                // ▲ ステップ3 ▲
+                
+                const today = new Date();
+                if (date.getFullYear() === today.getFullYear() && date.getMonth() === today.getMonth() && date.getDate() === today.getDate()) {
+                    cell.classList.add('today');
+                }
+                
+                if (isOtherMonth) {
+                    cell.classList.add('other-month');
+                } else {
+                    // クリックイベント
+                    cell.addEventListener('click', () => {
+                        selectedDateStr = dateStr;
+                        document.querySelectorAll('.day-cell.selected').forEach(c => c.classList.remove('selected'));
+                        cell.classList.add('selected');
+                        // 修正：itemsToRender を使って、予定またはToDoがある場合にモーダルを開く
+                        if (itemsToRender.some(item => item.type === 'event')) {
+                             openDayDetailsModal(dateStr);
+                        }
+                    });
+                    
+                    // ドラッグ＆ドロップ イベント
+                    cell.addEventListener('dragover', (e) => { 
+                        e.preventDefault(); 
+                        cell.classList.add('drag-over'); 
+                    });
+                    cell.addEventListener('dragleave', () => { 
+                        cell.classList.remove('drag-over'); 
+                    });
+
+                    cell.addEventListener('drop', (e) => {
+                        e.preventDefault();
+                        cell.classList.remove('drag-over');
+                        const stampId = e.dataTransfer.getData('text/plain');
+                        const stamp = stamps.find(s => s.id === stampId);
+                        if (!stamp) return;
+
+                        // 実績「ドラッグマスター」のチェック
+                        dragDropCount++;
+                        saveData(); 
+                        if (dragDropCount >= 10) {
+                            showAchievementToast('dragMaster');
+                        }
+
+                        if (stamp.defaultTime) {
+                            const newEventId = addSingleEvent(dateStr, stamp.id, stamp.defaultTime);
+                            saveData(); 
+                            checkAchievements(dateStr); 
+                            playAnimation(dateStr, newEventId);
+                        } else {
+                            selectedDateStr = dateStr;
+                            renderCalendar(); 
+                            openTimeInputModal(stamp.id);
+                        }
+                    });
+                }
+                
+                if (dateStr === selectedDateStr) {
+                    cell.classList.add('selected');
+                }
+                return cell;
+            };
+
+            // --- ▼ スタンプリスト描画 ▼ ---
+            const renderStamps = () => {
+                stampsList.innerHTML = '';
+                stamps.forEach(stamp => {
+                    const el = document.createElement('div');
+                    el.classList.add('stamp-item');
+                    el.dataset.id = stamp.id;
+                    el.setAttribute('draggable', 'true');
+                    el.innerHTML = `<div class="stamp-content"><span class="stamp-emoji">${stamp.emoji}</span><span class="stamp-title">${stamp.title}</span></div><div class="stamp-actions"><button class="stamp-action-btn edit">✏️</button><button class="stamp-action-btn delete">🗑️</button></div>`;
+                    
+                    const stampContent = el.querySelector('.stamp-content');
+                    // スタンプクリック（日付選択時）
+                    stampContent.addEventListener('click', () => {
+                        if (isDragging) return;
+                        openTimeInputModal(stamp.id);
+                    });
+                    // ドラッグ開始
+                    el.addEventListener('dragstart', (e) => {
+                        isDragging = true;
+                        e.dataTransfer.setData('text/plain', stamp.id);
+                    });
+
+                    // 編集・削除ボタン
+                    el.querySelector('.edit').addEventListener('click', () => openStampModal(stamp.id));
+                    el.querySelector('.delete').addEventListener('click', () => deleteStamp(stamp.id));
+                    stampsList.appendChild(el);
+                });
+            };
+
+
+            // --- ▼ ToDoリスト描画 (自動ソート含む) ▼ ---
+            const renderTodos = () => {
+                // ★描画前にソートを実行
+                todos.sort((a, b) => {
+                    // 優先1: 未完了 vs 完了
+                    if (a.completed !== b.completed) {
+                        return a.completed ? 1 : -1; // 未完了(false)が上
+                    }
+
+                    if (!a.completed) {
+                        // 優先2: 未完了タスク同士の比較
+                        // 期限なしは '9999...' として一番最後にする
+                        const aDueDate = a.dueDate || '9999-12-31';
+                        const bDueDate = b.dueDate || '9999-12-31';
+                        return aDueDate.localeCompare(bDueDate); // 期限が近い順 (昇順)
+                    } else {
+                        // 優先3: 完了タスク同士の比較
+                        // 完了日がないものは '0000...' として一番下にする
+                        const aDate = a.completionDate || '0000-00-00';
+                        const bDate = b.completionDate || '0000-00-00';
+                        return bDate.localeCompare(aDate); // 完了日が新しい順 (降順)
+                    }
+                });
+
+
+                todoList.innerHTML = '';
+                const todayStr = getTodayStr(); // 期限切れ判定用に文字列を取得
+
+                todos.forEach(todo => {
+                    const li = document.createElement('li');
+                    li.dataset.id = todo.id;
+                    li.classList.toggle('completed', todo.completed);
+                    
+                    li.innerHTML = `
+                        <div class="todo-main-line">
+                            <input type="checkbox" class="todo-checkbox">
+                            <span class="todo-text"></span>
+                        </div>
+                        <div class="todo-meta-line">
+                            <span class="todo-due-date"></span>
+                            <div class="todo-actions">
+                                <button class="edit-todo-btn">✏️</button>
+                                <button class="delete-todo-btn">🗑️</button>
+                            </div>
+                        </div>
+                    `;
+
+                    const checkbox = li.querySelector('.todo-checkbox');
+                    checkbox.checked = todo.completed;
+                    checkbox.addEventListener('change', () => toggleTodoCompletion(todo.id));
+
+                    const span = li.querySelector('.todo-text');
+                    span.textContent = todo.text; // 👈 ここがタスク名
+                    span.addEventListener('click', () => openTodoEditModal(todo.id)); 
+
+                    const dueDateSpan = li.querySelector('.todo-due-date');
+                    if(todo.dueDate) {
+                        dueDateSpan.textContent = todo.dueDate;
+                        // 期限切れ判定 (文字列比較)
+                        if (todo.dueDate < todayStr && !todo.completed) {
+                            dueDateSpan.classList.add('overdue');
+                        }
+                    }
+
+                    li.querySelector('.edit-todo-btn').addEventListener('click', () => openTodoEditModal(todo.id));
+                    li.querySelector('.delete-todo-btn').addEventListener('click', () => deleteTodo(todo.id));
+
+                    todoList.appendChild(li);
+                });
+            };
+            // --- ▲ ToDoリスト描画 ▲ ---
+
+            // --- ▼ ToDo 関連関数 ▼ ---
+            const toggleTodoCompletion = (id) => {
+                const todo = todos.find(t => t.id === id);
+                if (todo) {
+                    todo.completed = !todo.completed;
+                    if (todo.completed) {
+                        todo.completionDate = getTodayStr(); // ヘルパー関数使用
+                    } else {
+                        todo.completionDate = null; 
+                    }
+                    saveData();
+                    renderTodos(); // ソート順が変わるため再描画
+                    renderCalendar(); // ★ カレンダーの期限日表示も更新
+                    checkAchievements(); // 実績チェック
+                }
+            };
+
+            const deleteTodo = (id) => {
+                 todos = todos.filter(t => t.id !== id);
+                 saveData();
+                 renderTodos();
+                 renderCalendar(); // ★ カレンダーの期限日表示も更新
+            };
+            
+            const openTodoEditModal = (id = null) => { 
+                if (id) { 
+                    // 編集
+                    const todo = todos.find(t => t.id === id);
+                    if(todo) {
+                        todoEditModalTitle.textContent = 'ToDoを編集';
+                        editTodoIdInput.value = todo.id;
+                        editTodoTextInput.value = todo.text;
+                        editTodoDueDateInput.value = todo.dueDate || '';
+                        todoEditModal.style.display = 'flex';
+                    }
+                } else { 
+                    // 新規作成
+                    todoEditModalTitle.textContent = '新しいタスクを追加';
+                    editTodoIdInput.value = ''; 
+                    editTodoTextInput.value = '';
+                    editTodoDueDateInput.value = '';
+                    todoEditModal.style.display = 'flex';
+                }
+            };
+
+            const saveTodoEdit = () => {
+                const id = editTodoIdInput.value;
+                const text = editTodoTextInput.value.trim(); // 👈 ここがタスク名
+                const dueDate = editTodoDueDateInput.value || null;
+                
+                if (!text) {
+                    alert('タスクの内容を入力してください。');
+                    return;
+                }
+
+                if (id) { 
+                    // 編集保存
+                    const todo = todos.find(t => t.id === id);
+                    if (todo) {
+                        todo.text = text; // 👈 保存
+                        todo.dueDate = dueDate;
+                    }
+                } else { 
+                    // 新規保存
+                    todos.push({ id: `todo-${Date.now()}`, text: text, completed: false, dueDate: dueDate, completionDate: null }); // 👈 保存
+                }
+                
+                saveData();
+                renderTodos(); // ソート順が変わるため再描画
+                renderCalendar(); // ★ カレンダーの期限日表示も更新
+                todoEditModal.style.display = 'none';
+            };
+            // --- ▲ ToDo 関連関数 ▲ ---
+
+
+            // --- ▼ イベント (スタンプ) 関連関数 ▼ ---
+            const openTimeInputModal = (stampId) => {
+                if (!selectedDateStr) {
+                    alert('先にカレンダーの日付を選択してください。');
+                    return;
+                }
+                document.getElementById('time-modal-stamp-id').value = stampId;
+                document.getElementById('event-time-input').value = "12:00";
+                document.getElementById('repeat-weekly-checkbox').checked = false;
+                timeInputModal.style.display = 'flex';
+            };
+            
+            const addSingleEvent = (dateStr, stampId, time, repeatId = null, eventId = null) => {
+                const newEvent = { id: eventId || `event-${Date.now()}-${Math.random()}`, stampId, time, repeatId };
+                if (!events[dateStr]) { events[dateStr] = []; }
+                events[dateStr].push(newEvent);
+                // ※ソートは createDayCell の itemsToRender で行われるため、ここでは不要
+                // events[dateStr].sort((a, b) => a.time.localeCompare(b.time));
+                return newEvent.id;
+            };
+
+            const playAnimation = (dateStr, newEventId) => {
+                renderCalendar(); 
+                setTimeout(() => {
+                    const newEventElement = document.querySelector(`.day-cell[data-date-str='${dateStr}'] .event-display-item[data-event-id='${newEventId}']`);
+                    if (newEventElement) {
+                        newEventElement.classList.add('event-pop');
+                        newEventElement.addEventListener('animationend', () => {
+                            newEventElement.classList.remove('event-pop');
+                        }, { once: true });
+                    }
+                }, 0);
+            };
+
+            const saveEventAndCloseModal = (time) => {
+                const stampId = document.getElementById('time-modal-stamp-id').value;
+                const isRepeating = document.getElementById('repeat-weekly-checkbox').checked;
+                if (!time || time.trim() === "") { alert('時間を入力してください。'); return; }
+                
+                const repeatId = isRepeating ? `repeat-${Date.now()}` : null;
+                const newEventId = addSingleEvent(selectedDateStr, stampId, time, repeatId);
+
+                if (isRepeating) {
+                    // 毎週繰り返し (12回分 = 約3ヶ月)
+                    const repeatCount = 12;
+                    let nextDate = new Date(selectedDateStr);
+                    for (let i = 0; i < repeatCount; i++) {
+                        nextDate.setDate(nextDate.getDate() + 7);
+                        const nextDateStr = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, '0')}-${String(nextDate.getDate()).padStart(2, '0')}`;
+                        addSingleEvent(nextDateStr, stampId, time, repeatId);
+                    }
+                }
+                saveData();
+                timeInputModal.style.display = 'none';
+                checkAchievements(selectedDateStr); // 実績チェック
+                playAnimation(selectedDateStr, newEventId);
+            };
+            // --- ▲ イベント (スタンプ) 関連関数 ▲ ---
+
+            // --- ▼ マイスタンプ CRUD ▼ ---
+            const openStampModal = (stampId = null) => {
+                const titleEl = document.getElementById('stamp-modal-title');
+                const idInput = document.getElementById('stamp-id-input');
+                const emojiInput = document.getElementById('stamp-emoji-input');
+                const titleInput = document.getElementById('stamp-title-input');
+                const defaultTimeInput = document.getElementById('stamp-default-time-input');
+                
+                if (stampId) {
+                    const stamp = stamps.find(s => s.id === stampId);
+                    titleEl.textContent = 'スタンプを編集';
+                    idInput.value = stamp.id;
+                    emojiInput.value = stamp.emoji;
+                    titleInput.value = stamp.title;
+                    defaultTimeInput.value = stamp.defaultTime || '';
+                } else {
+                    titleEl.textContent = '新しいスタンプを作成';
+                    idInput.value = '';
+                    emojiInput.value = '';
+                    titleInput.value = '';
+                    defaultTimeInput.value = '';
+                }
+                stampModal.style.display = 'flex';
+            };
+
+            const saveStamp = () => {
+                const id = document.getElementById('stamp-id-input').value;
+                const emoji = document.getElementById('stamp-emoji-input').value;
+                const title = document.getElementById('stamp-title-input').value;
+                const defaultTime = document.getElementById('stamp-default-time-input').value;
+                if (!emoji || !title) { alert('スタンプとタイトルの両方を入力してください。'); return; }
+
+                if (id) {
+                    const stamp = stamps.find(s => s.id === id);
+                    stamp.emoji = emoji;
+                    stamp.title = title;
+                    stamp.defaultTime = defaultTime;
+                } else {
+                    stamps.push({ id: `stamp-${Date.now()}`, emoji, title, defaultTime });
+                }
+                saveData(); renderStamps(); renderCalendar(); stampModal.style.display = 'none';
+
+                // 実績「スタンプクリエイター」のチェック
+                if (stamps.length >= 5) {
+                    showAchievementToast('stampCreator');
+                }
+            };
+
+            const deleteStamp = (stampId) => {
+                if (!confirm('このスタンプを削除しますか？\nカレンダー上のこのスタンプも全て削除されます。')) { return; }
+                stamps = stamps.filter(s => s.id !== stampId);
+                // カレンダー上の関連イベントも削除
+                Object.keys(events).forEach(date => {
+                    events[date] = events[date].filter(event => event.stampId !== stampId);
+                    if (events[date].length === 0) { delete events[date]; }
+                });
+                saveData(); renderStamps(); renderCalendar();
+            };
+            // --- ▲ マイスタンプ CRUD ▲ ---
+
+
+            // --- ▼ 日付詳細・イベント削除 ▼ ---
+            const handleDeleteRequest = (dateStr, event) => {
+                if (event.repeatId) {
+                    // 繰り返し予定の場合、削除方法を選択させる
+                    deleteRepeatModal.style.display = 'flex';
+                    document.getElementById('delete-one-btn').onclick = () => deleteEvent('one', dateStr, event.id);
+                    document.getElementById('delete-future-btn').onclick = () => deleteEvent('future', dateStr, event);
+                    document.getElementById('delete-all-btn').onclick = () => deleteEvent('all', dateStr, event);
+                } else {
+                    // 単発予定
+                    deleteEvent('one', dateStr, event.id);
+                }
+            };
+
+            const deleteEvent = (type, dateStr, eventOrId) => {
+                let eventId, repeatId, startDate;
+                if (typeof eventOrId === 'string') { eventId = eventOrId; }
+                else { repeatId = eventOrId.repeatId; startDate = new Date(dateStr); }
+                
+                switch (type) {
+                    case 'one':
+                        if (events[dateStr]) { events[dateStr] = events[dateStr].filter(e => e.id !== eventId); }
+                        break;
+                    case 'future':
+                        Object.keys(events).forEach(d => {
+                            const currentDate = new Date(d);
+                            if (currentDate >= startDate) { // 開始日以降
+                                events[d] = events[d].filter(e => !(e.repeatId && e.repeatId === repeatId));
+                                if (events[d].length === 0) { delete events[d]; }
+                            }
+                        });
+                        break;
+                    case 'all':
+                        Object.keys(events).forEach(d => {
+                             events[d] = events[d].filter(e => !(e.repeatId && e.repeatId === repeatId));
+                            if (events[d].length === 0) { delete events[d]; }
+                        });
+                        break;
+                }
+                if (events[dateStr] && events[dateStr].length === 0) { delete events[dateStr]; }
+                
+                saveData(); renderCalendar();
+                dayDetailsModal.style.display = 'none';
+                deleteRepeatModal.style.display = 'none';
+            };
+
+            const openDayDetailsModal = (dateStr) => {
+                const date = new Date(dateStr);
+                document.getElementById('day-details-title').textContent = `${date.getMonth() + 1}月${date.getDate()}日の予定`;
+                const listEl = document.getElementById('day-details-list');
+                listEl.innerHTML = '';
+                // 修正：モーダルにはスタンプ（イベント）のみ表示
+                if (events[dateStr]) {
+                    // 時間順にソートして表示
+                    events[dateStr].sort((a, b) => a.time.localeCompare(b.time));
+                    events[dateStr].forEach(event => {
+                        const stamp = stamps.find(s => s.id === event.stampId); if (!stamp) { return; }
+                        const itemEl = document.createElement('li');
+                        itemEl.innerHTML = `<div><span class="day-details-time">${event.time}</span><span>${stamp.emoji} ${stamp.title}</span></div><button class="nav-button delete-btn">削除</button>`;
+                        itemEl.querySelector('.delete-btn').addEventListener('click', () => handleDeleteRequest(dateStr, event));
+                        listEl.appendChild(itemEl);
+                    });
+                }
+                dayDetailsModal.style.display = 'flex';
+            };
+            // --- ▲ 日付詳細・イベント削除 ▲ ---
+            
+            // --- ▼ 実績システム ▼ ---
+            const showAchievementToast = (achievementId) => {
+                if (userAchievements[achievementId]) return; // すでに達成済みなら何もしない
+
+                const achievement = ACHIEVEMENTS_MASTER[achievementId];
+                if (!achievement) return;
+
+                userAchievements[achievementId] = getTodayStr(); // 達成日を記録
+                saveData(); // 実績達成を保存
+
+                document.getElementById('achievement-title').textContent = `🏆 ${achievement.title}`;
+                document.getElementById('achievement-message').textContent = achievement.message;
+                achievementToast.classList.add('show');
+
+                setTimeout(() => {
+                    achievementToast.classList.remove('show');
+                }, 4000); 
+            };
+
+            const checkAchievements = (dateStr) => {
+                // 「大忙し」
+                if (dateStr && events[dateStr] && events[dateStr].length >= 5) {
+                    showAchievementToast('busyDay');
+                }
+
+                // 「脱・三日坊主」
+                const completedDates = new Set(todos.filter(t => t.completed && t.completionDate).map(t => t.completionDate));
+                if (completedDates.size >= 3) {
+                    showAchievementToast('threeDayTask');
+                }
+                
+                // 他のチェックは各トリガー（saveStampなど）に実装済み
+            };
+            // --- ▲ 実績システム ▲ ---
+
+            // --- ▼ イベントリスナー設定 ▼ ---
+            const setupEventListeners = () => {
+                // 月移動
+                prevMonthBtn.addEventListener('click', () => { 
+                    currentDate.setMonth(currentDate.getMonth() - 1); 
+                    renderCalendar(); 
+                });
+                nextMonthBtn.addEventListener('click', () => { 
+                    currentDate.setMonth(currentDate.getMonth() + 1); 
+                    renderCalendar(); 
+                });
+                
+                // スタンプモーダル
+                addNewStampBtn.addEventListener('click', () => openStampModal());
+                document.getElementById('save-stamp-btn').addEventListener('click', saveStamp);
+                
+                // 時間入力モーダル
+                document.getElementById('save-time-btn').addEventListener('click', () => { 
+                    const time = document.getElementById('event-time-input').value; 
+                    saveEventAndCloseModal(time); 
+                });
+                
+                // ToDoモーダル
+                addNewTodoBtn.addEventListener('click', () => openTodoEditModal()); 
+                saveTodoEditBtn.addEventListener('click', saveTodoEdit); 
+
+                // ▼ ステップ2：トグルスイッチのイベントリスナー (修正) ▼
+                document.getElementById('show-todo-deadline-toggle').addEventListener('change', (e) => {
+                    showTodoDeadlines = e.target.checked;
+                    // booleanを文字列として保存（"true" / "false"）
+                    localStorage.setItem('showTodoDeadlines', String(showTodoDeadlines));
+                    renderCalendar(); // カレンダーを再描画
+                });
+                // ▲ ステップ2 ▲
+
+                // 実績一覧モーダル (全件表示バージョン)
+                showAchievementsBtn.addEventListener('click', () => {
+                    achievementList.innerHTML = '';
+                    
+                    // ACHIEVEMENTS_MASTERから全ての実績を取得
+                    Object.keys(ACHIEVEMENTS_MASTER).forEach(id => {
+                        const achievement = ACHIEVEMENTS_MASTER[id];
+                        const li = document.createElement('li');
+                        li.dataset.achievementId = id;
+                        li.dataset.condition = achievement.condition; // ツールチップ用
+                        
+                        // 達成済みかチェック
+                        if (userAchievements[id]) {
+                            // 達成済み
+                            li.classList.add('unlocked');
+                            li.innerHTML = `<div><h5>${achievement.title}</h5><p>達成日: ${userAchievements[id]}</p></div>`;
+                        } else {
+                            // 未達成
+                            li.classList.add('locked');
+                            li.innerHTML = `<div><h5>${achievement.title}</h5><p>（まだ達成していません）</p></div>`;
+                        }
+                        achievementList.appendChild(li);
+                    });
+
+                    achievementModal.style.display = 'flex';
+                });
+
+                // 共通：モーダル閉じるボタン
+                document.querySelectorAll('.modal .close-btn').forEach(btn => { 
+                    btn.addEventListener('click', (e) => { 
+                        e.target.closest('.modal').style.display = 'none'; 
+                    }); 
+                });
+                
+                // クイックタイムボタン
+                document.querySelectorAll('.quick-time-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => { 
+                        document.getElementById('event-time-input').value = e.target.dataset.time; 
+                    });
+                });
+
+                // テーマ変更ボタン
+                document.querySelectorAll('.theme-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        const themeName = e.target.dataset.theme;
+                        setTheme(themeName);
+                        localStorage.setItem('calendar_theme', themeName);
+                        
+                        // 実績「おしゃれ番長」のチェック
+                        saveData(); // usedThemes を保存
+                        if (usedThemes.size >= 3) {
+                            showAchievementToast('themeCollector');
+                        }
+                    });
+                });
+
+                // ドラッグ終了処理
+                document.addEventListener('dragend', () => { 
+                    setTimeout(() => { isDragging = false; }, 0); 
+                });
+                
+                // サイドバートグル
+                toggleLeftBtn.addEventListener('click', () => {
+                    const isCollapsed = leftSidebar.classList.toggle('collapsed');
+                    appWrapper.classList.toggle('left-collapsed', isCollapsed);
+                    toggleLeftBtn.textContent = isCollapsed ? '＞' : '＜';
+                    localStorage.setItem('leftSidebarCollapsed', isCollapsed);
+                });
+                toggleRightBtn.addEventListener('click', () => {
+                    const isCollapsed = rightSidebar.classList.toggle('collapsed');
+                    appWrapper.classList.toggle('right-collapsed', isCollapsed);
+                    toggleRightBtn.textContent = isCollapsed ? '＜' : '＞';
+                    localStorage.setItem('rightSidebarCollapsed', isCollapsed);
+                });
+            };
+            
+            // --- ▼ アプリケーション起動 ▼ ---
+            init();
+        });
+    </script>
+</body>
+</html>
